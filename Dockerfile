@@ -11,7 +11,7 @@
 # npm 11 (848 packages) and fails under npm 10.9. So no dependency was changed
 # to fix the build — the build was told which Node to use. Bump this line only
 # together with a regenerated lock.
-ARG NODE_VERSION=24.10.0
+ARG NODE_VERSION=24.23.0
 
 # Debian slim rather than Alpine, on purpose. Two native dependencies decide it:
 # @node-rs/argon2 hashes every password, and sharp processes every image. Both
