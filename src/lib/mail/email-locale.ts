@@ -103,6 +103,9 @@ const STATUS_EN: Record<string, string> = {
   "Παραδόθηκε": "Delivered",
   "Ολοκληρώθηκε": "Completed",
   "Ακυρώθηκε": "Cancelled",
+  /* Τα δύο που στέλνει ο εντοπισμός ACS του HDCtool όταν το δέμα δεν έφτασε. */
+  "Η παράδοση δεν ολοκληρώθηκε": "Delivery could not be completed",
+  "Η αποστολή επεστράφη στον αποστολέα": "Your parcel was returned to us",
 };
 
 export function statusNameEn(name: string): string {
