@@ -17,7 +17,8 @@
     "reconcile:catalog": "NODE_OPTIONS=--conditions=react-server tsx --env-file=.env scripts/reconcile-catalog.ts",
     "emails:build": "node emails/build.mjs",
     "emails:docs": "node emails/docs-gen.mjs",
-    "emails:upload": "node emails/mailgun/upload-templates.mjs"
+    "emails:upload": "node emails/mailgun/upload-templates.mjs",
+    "backfill:acs": "tsx --env-file=.env scripts/backfill-acs-deliveries.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

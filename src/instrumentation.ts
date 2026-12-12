@@ -52,4 +52,11 @@ export async function register(): Promise<void> {
      (docs/backorder-requests.md §6). Same pattern as the payment sweep. */
   const { startRequestSweepSchedule } = await import("@/lib/requests/request-sweep-schedule");
   startRequestSweepSchedule();
+
+  /* Παραγγελίες: παραστατικά που λείπουν, παραδόσεις ACS, αιτήσεις
+     αξιολόγησης. Η ACS δεν ειδοποιεί για παράδοση — ρωτάμε εμείς, αλλιώς
+     καμία παραγγελία δεν γίνεται ποτέ DELIVERED. Δες
+     `src/lib/orders/orders-sweep-schedule.ts`. */
+  const { startOrdersSweepSchedule } = await import("@/lib/orders/orders-sweep-schedule");
+  startOrdersSweepSchedule();
 }
