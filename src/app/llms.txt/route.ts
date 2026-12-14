@@ -4,6 +4,7 @@ import { FREE_SHIPPING_THRESHOLD_GROSS, FREE_SHIPPING_THRESHOLD_NET } from "@/li
 import { STOCK_HOLD_HOURS } from "@/lib/orders/hold";
 import { getCatalogueStats } from "@/lib/catalog/queries";
 import { ZONES } from "@/lib/shipping/acs-tariff";
+import { isAcpConfigured } from "@/lib/acp/auth";
 
 /**
  * llms.txt — what this site is, for something that reads rather than browses.
@@ -38,6 +39,19 @@ export async function GET() {
   const en = (n: number) => n.toLocaleString("en-US");
   const eta = (id: keyof typeof ZONES) => ZONES[id].etaDays;
 
+  // Without keys both endpoints answer 503: do not send a reader to them.
+  const agents = isAcpConfigured()
+    ? `## For agents
+
+- [Product API](${origin}/api/acp/products): search the catalogue. Requires an
+  API key; ask us for one. Returns price, stock and a product URL. Prices are
+  indicative and exclude shipping.
+- [Basket API](${origin}/api/acp/basket): post SKUs, receive a checkout URL for
+  the customer to open. Shipping and final availability are calculated there.
+
+`
+    : "";
+
   const body = `# Kolleris
 
 > Professional tools and equipment, Piraeus, Greece. Stocking
@@ -53,15 +67,7 @@ Hours: Monday to Friday, 08:00-16:30 (Europe/Athens). Closed weekends.
 Languages: Greek (default), English, Italian.
 Currency: EUR. All displayed prices include Greek VAT and exclude shipping.
 
-## For agents
-
-- [Product API](${origin}/api/acp/products): search the catalogue. Requires an
-  API key; ask us for one. Returns price, stock and a product URL. Prices are
-  indicative and exclude shipping.
-- [Basket API](${origin}/api/acp/basket): post SKUs, receive a checkout URL for
-  the customer to open. Shipping and final availability are calculated there.
-
-## Catalogue
+${agents}## Catalogue
 
 - [Categories](${origin}/katalogos): ${stats.categories} top-level categories.
 - [Brands](${origin}/brands): the ${stats.brands} brands actually stocked.

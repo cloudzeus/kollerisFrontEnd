@@ -15,6 +15,7 @@ import {
   getTopBrands,
 } from "@/lib/catalog/queries";
 import { upGreek } from "@/lib/greek";
+import { pageMeta } from "@/lib/seo/urls";
 
 export async function generateMetadata({
   params,
@@ -25,9 +26,14 @@ export async function generateMetadata({
   // Explicit locale: `setRequestLocale` belongs to the render pass, and
   // metadata is generated outside it.
   const t = await getTranslations({ locale, namespace: "entopismos.page" });
+  const title = t("titlos_entopismos_paraggelias");
+  const description = t("perigrafi_deite_poy_vrisketai_i");
   return {
-    title: t("titlos_entopismos_paraggelias"),
-    description: t("perigrafi_deite_poy_vrisketai_i"),
+    // Without its own `alternates` the page inherited the homepage's canonical
+    // while being indexable and listed in the sitemap.
+    ...pageMeta({ path: "/logariasmos/entopismos", locale, title, description }),
+    title,
+    description,
     robots: { index: true, follow: true },
   };
 }
