@@ -1,3 +1,4 @@
+import { isFromSupplier } from "@/lib/catalog/availability";
 import { absoluteUrl, siteOrigin } from "@/lib/seo/urls";
 import type { Locale } from "@/i18n/routing";
 
@@ -75,6 +76,7 @@ export function siteJsonLd(locale: Locale) {
         name: SHOP.name,
         legalName: SHOP.legalName,
         url: absoluteUrl("/", locale),
+        logo: `${origin}/brand/kolleris-lockup-on-white.svg`,
         telephone: SHOP.phone,
         email: SHOP.email,
         vatID: SHOP.vat,
@@ -370,6 +372,7 @@ export function featuredProductsJsonLd(
     brandName: string | null;
     grossPrice: number;
     inStock: boolean;
+    supplierAvailable?: boolean | null;
   }>,
   locale: Locale,
 ) {
@@ -395,7 +398,12 @@ export function featuredProductsJsonLd(
             price: product.grossPrice.toFixed(2),
             priceCurrency: "EUR",
             itemCondition: "https://schema.org/NewCondition",
-            availability: product.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+            // Same rule as the product page and the Merchant feed: a supplier
+            // item is buyable, so the list must not call it out of stock.
+            availability:
+              product.inStock || isFromSupplier(product)
+                ? "https://schema.org/InStock"
+                : "https://schema.org/OutOfStock",
           },
         },
       };

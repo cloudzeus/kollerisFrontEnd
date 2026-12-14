@@ -45,6 +45,24 @@ const nextConfig: NextConfig = {
     ],
   },
   serverExternalPackages: ["@node-rs/argon2"],
+  /*
+   * Three headers that change nothing a visitor sees. HSTS without
+   * `includeSubDomains`: other hosts under kolleris.com are not ours to
+   * promise. No CSP and no frame rule here: GTM, GA, the Meta Pixel and the
+   * Viva redirect would each need testing against one.
+   */
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   // Paths the proxy skips (any with a dot) must not reach `[locale]` with a
   // made-up locale; see `unprefixed-rewrite.ts`.
   async rewrites() {

@@ -22,24 +22,28 @@ import {
   getTopBrands,
 } from "@/lib/catalog/queries";
 import { upGreek } from "@/lib/greek";
+import { pagedListing } from "@/lib/catalog/listing-query";
 import { Zone } from "@/components/zones/Zone";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: Locale }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  const paged = pagedListing(await searchParams, "/blog", locale);
   // Explicit locale: `setRequestLocale` belongs to the render pass, and
   // metadata is generated outside it.
   const t = await getTranslations({ locale, namespace: "blog.page" });
-  const title = "Blog";
+  const title = `Blog${paged.titleSuffix}`;
   const description = t("perigrafi_odigoi_dokimes_kai_technika");
   return {
     /* Canonical, γλώσσες και Open Graph μαζί: το `openGraph` κληρονομείται
        ολόκληρο από όποια σελίδα δεν ορίζει δικό της, οπότε 12 από 16 σελίδες
        μοιράζονταν με τον τίτλο της αρχικής. */
-    ...pageMeta({ path: "/blog", locale, title, description }),
+    ...pageMeta({ path: paged.path, locale, title, description }),
     title,
     description,
   };
