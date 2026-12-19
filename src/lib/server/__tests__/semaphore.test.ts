@@ -29,6 +29,26 @@ describe("Semaphore", () => {
     expect(s.stats().active).toBe(0);
   });
 
+  /*
+   * The holder releases inside `after()`; granting the slot from there ran the
+   * waiting request's render inside that `after()` context, where `cookies()`
+   * throws. The waiter must wake up on a timer of its own.
+   */
+  it("does not resume a waiter inside the releasing call", async () => {
+    const s = new Semaphore(1);
+    const first = await s.acquire(1_000);
+    const waiting = s.acquire(1_000);
+    let granted = false;
+    void waiting.then(() => {
+      granted = true;
+    });
+    first!();
+    await Promise.resolve();
+    expect(granted).toBe(false);
+    expect(s.stats()).toMatchObject({ active: 0, waiting: 1 });
+    expect(await waiting).toBeTypeOf("function");
+  });
+
   it("gives up after the wait and counts the refusal", async () => {
     vi.useFakeTimers();
     const s = new Semaphore(1);
