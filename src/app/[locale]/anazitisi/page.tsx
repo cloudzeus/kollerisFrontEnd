@@ -85,6 +85,15 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
   setRequestLocale(locale);
 
   const raw = await searchParams;
+  /*
+   * The cookie is read BEFORE the gate, and nothing else about it changes.
+   * `cookies()` throws once the request's work unit reaches `phase === 'after'`
+   * — which happens as soon as the response is done, client disconnect
+   * included. The gate's wait (up to 2 s, plus the queue) sits between the
+   * two, so a visitor who gave up took the whole render down with them.
+   */
+  const perRow = await getPerRow();
+
   // Filtered views queue for one of a few render slots; see render-gate.ts.
   if (!(await admitListingRender(raw))) return <ListingBusy basePath={"/anazitisi"} />;
   const query = (Array.isArray(raw.q) ? raw.q[0] : raw.q)?.trim() ?? "";
@@ -115,7 +124,6 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     getCompareTray(locale),
   ]);
 
-  const perRow = await getPerRow();
   const gridCols =
     perRow === 2
       ? "sm:grid-cols-2"
