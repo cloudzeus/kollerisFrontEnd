@@ -1,8 +1,23 @@
 /**
  * A counting semaphore with a bounded wait and a bounded queue.
  *
- * Pure (no Next, no timers beyond the wait itself) so it can be tested on its
- * own; `render-gate.ts` puts one in front of the filtered-listing render.
+ * Pure (no Next) so it can be tested on its own; `render-gate.ts` puts one in
+ * front of the filtered-listing render.
+ *
+ * ── Why a waiter polls instead of being handed the slot ────────────────────
+ *
+ * The holder releases inside Next's `after()`. Resolving a waiter's promise
+ * there resumed the WAITING request inside the releasing request's `after()`
+ * async context, so its render then hit "used `cookies()` inside `after()`"
+ * (`getPerRow`) and died — without ever registering its own release, so the
+ * slot stayed held for the full 30 s lease. Every slot that passed through
+ * the queue was poisoned that way: on kolleris.com the gate sat at 8/8 for
+ * ~44 h and refused 824.000 filtered listings, with the heap at 1,8 GB and the
+ * catalogue crawling (19/12/2026).
+ *
+ * So a release only frees the count. Each waiter takes the slot from a timer
+ * of its own — its own async context — and only while it is at the head of
+ * the queue, which keeps the order first-come-first-served.
  */
 
 export type Release = () => void;
@@ -15,7 +30,9 @@ export type SemaphoreStats = {
   refused: number;
 };
 
-type Waiter = { grant: (release: Release) => void; timer: ReturnType<typeof setTimeout> };
+const POLL_MS = 20;
+
+type Waiter = { poll: () => void; timer: ReturnType<typeof setTimeout> };
 
 export class Semaphore {
   private active = 0;
@@ -47,9 +64,15 @@ export class Semaphore {
     }
     return new Promise((resolve) => {
       const waiter: Waiter = {
-        grant: (release) => {
+        poll: () => {
+          if (this.queue[0] !== waiter || this.active >= this.max) {
+            schedule(waiter.poll);
+            return;
+          }
+          this.queue.shift();
+          this.active++;
           clearTimeout(waiter.timer);
-          resolve(release);
+          resolve(this.releaser());
         },
         timer: setTimeout(() => {
           const index = this.queue.indexOf(waiter);
@@ -59,6 +82,7 @@ export class Semaphore {
         }, timeoutMs),
       };
       this.queue.push(waiter);
+      schedule(waiter.poll);
     });
   }
 
@@ -67,10 +91,12 @@ export class Semaphore {
     return () => {
       if (released) return;
       released = true;
-      const next = this.queue.shift();
-      // The slot passes straight to the next waiter: `active` stays the same.
-      if (next) next.grant(this.releaser());
-      else this.active--;
+      this.active--;
     };
   }
+}
+
+function schedule(poll: () => void): void {
+  const timer = setTimeout(poll, POLL_MS);
+  timer.unref?.();
 }
