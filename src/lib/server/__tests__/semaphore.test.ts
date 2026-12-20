@@ -49,6 +49,23 @@ describe("Semaphore", () => {
     expect(await waiting).toBeTypeOf("function");
   });
 
+  /*
+   * Κάθε waiter κοιτάζει την ουρά από δικό του timer. Αν το poll συνεχίσει να
+   * ξαναπρογραμματίζεται αφού η αναμονή τελείωσε, κάθε refused render αφήνει
+   * πίσω του έναν βρόχο 20 ms για όλη τη ζωή της διεργασίας — έτσι γέμισε η
+   * μνήμη στο kolleris.com (19-20/12/2026).
+   */
+  it("leaves no timer behind when the wait runs out", async () => {
+    vi.useFakeTimers();
+    const s = new Semaphore(1);
+    await s.acquire(0);
+    const waiting = s.acquire(2_000);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await waiting).toBeNull();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("gives up after the wait and counts the refusal", async () => {
     vi.useFakeTimers();
     const s = new Semaphore(1);
