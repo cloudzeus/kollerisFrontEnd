@@ -1,4 +1,4 @@
-import { TtlCache } from "@/lib/server/ttl-cache";
+import { TtlCache, type CacheStats } from "@/lib/server/ttl-cache";
 import type { ProductCardData } from "@/lib/catalog/queries";
 
 /**
@@ -22,7 +22,14 @@ type Holder = { [KEY]?: TtlCache<Listing> };
 
 export function listingCache(): TtlCache<Listing> {
   const holder = globalThis as Holder;
-  holder[KEY] ??= new TtlCache<Listing>({ maxEntries: 300, ttlMs: 300_000 });
+  /* 1000, not the 300 it started at: the key holds the page as well as the
+     facets, so a crawler walking 50 pages of 20 combinations needs 1000 slots
+     before it stops evicting entries a person would have reused. The price is
+     heap — about 100 MB at the worst case of 96 products in every entry, a
+     tenth of what the container has — and `[health]` now prints the evictions
+     so the number can be judged on evidence instead of raised again on a
+     hunch. */
+  holder[KEY] ??= new TtlCache<Listing>({ maxEntries: 1000, ttlMs: 300_000 });
   return holder[KEY];
 }
 
@@ -32,4 +39,9 @@ export function clearListingCache(reason: string): void {
   const entries = cache.size;
   cache.clear();
   console.log(`[listing-cache] cleared ${entries} entr${entries === 1 ? "y" : "ies"}: ${reason}`);
+}
+
+/** For `[health]`: is the cache being used, and is `maxEntries` too small? */
+export function listingCacheStats(): CacheStats | null {
+  return (globalThis as Holder)[KEY]?.stats ?? null;
 }

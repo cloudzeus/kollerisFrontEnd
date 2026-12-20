@@ -1,3 +1,4 @@
+import { listingCacheStats } from "@/lib/catalog/listing-cache";
 import { listingRenderStats } from "@/lib/server/render-gate";
 
 /**
@@ -46,7 +47,28 @@ function logVitals(): void {
   const heapMb = Math.round(process.memoryUsage().heapUsed / 1_048_576);
   console.log(
     `[health] heap ${heapMb} MB; listing renders active ${gate.active}/${gate.max}, ` +
-      `waiting ${gate.waiting}, refused ${gate.refused}`,
+      `waiting ${gate.waiting}, refused ${gate.refused}${cacheClause()}`,
+  );
+}
+
+/*
+ * The listing cache in one clause, so the question "is it working, and is it
+ * big enough" is answered by the line that is already there.
+ *
+ * `spared` is the share of listing renders that got their grid without a
+ * query — a cache hit, or a caller that joined one already running. `evicted`
+ * is what tells us `maxEntries` is too small: a key space that fits evicts
+ * nothing, and a cache that thrashes evicts about as often as it misses.
+ */
+function cacheClause(): string {
+  const c = listingCacheStats();
+  if (!c) return "";
+  const served = c.hits + c.shared;
+  const asked = served + c.misses;
+  if (asked === 0) return "; listing cache idle";
+  return (
+    `; listing cache ${c.entries} entries, ${Math.round((served / asked) * 100)}% spared ` +
+    `(${c.misses} missed, ${c.evictions} evicted)`
   );
 }
 

@@ -77,3 +77,29 @@ describe("TtlCache", () => {
   });
 });
 
+
+describe("TtlCache stats", () => {
+  it("counts a hit, a miss and a caller that joined a load in flight", async () => {
+    const cache = new TtlCache<number>({ maxEntries: 10, ttlMs: 1000 });
+    let release = (_: number) => {};
+    const slow = () => new Promise<number>((resolve) => (release = resolve));
+
+    const first = cache.getOrLoad("a", slow); // miss
+    const second = cache.getOrLoad("a", slow); // joined the same load
+    release(1);
+    await Promise.all([first, second]);
+    await cache.getOrLoad("a", async () => 2); // hit
+
+    expect(cache.stats).toMatchObject({ entries: 1, hits: 1, misses: 1, shared: 1, evictions: 0 });
+  });
+
+  it("counts an eviction only once maxEntries is exceeded", async () => {
+    const cache = new TtlCache<number>({ maxEntries: 2, ttlMs: 1000 });
+    await cache.getOrLoad("a", async () => 1);
+    await cache.getOrLoad("b", async () => 2);
+    expect(cache.stats.evictions).toBe(0);
+
+    await cache.getOrLoad("c", async () => 3);
+    expect(cache.stats).toMatchObject({ entries: 2, evictions: 1 });
+  });
+})

@@ -15,6 +15,23 @@
 
 type Entry<V> = { value: V; expires: number };
 
+/**
+ * What the cache has done since the process started.
+ *
+ * `shared` counts the callers that arrived while the same key was already
+ * loading: they cost no query, so counting them as misses would make a cache
+ * that is working look like one that is thrashing. `evictions` is the number
+ * that answers "is `maxEntries` too small": a cache whose key space fits
+ * evicts nothing.
+ */
+export type CacheStats = {
+  entries: number;
+  hits: number;
+  misses: number;
+  shared: number;
+  evictions: number;
+};
+
 export class TtlCache<V> {
   private readonly entries = new Map<string, Entry<V>>();
   private readonly inflight = new Map<string, Promise<V>>();
@@ -22,6 +39,10 @@ export class TtlCache<V> {
   private readonly ttlMs: number;
   private readonly now: () => number;
   private generation = 0;
+  private hits = 0;
+  private misses = 0;
+  private shared = 0;
+  private evictions = 0;
 
   constructor(options: { maxEntries: number; ttlMs: number; now?: () => number }) {
     this.maxEntries = options.maxEntries;
@@ -31,6 +52,17 @@ export class TtlCache<V> {
 
   get size(): number {
     return this.entries.size;
+  }
+
+  /** Cumulative over the process's life; `clear()` does not reset it. */
+  get stats(): CacheStats {
+    return {
+      entries: this.entries.size,
+      hits: this.hits,
+      misses: this.misses,
+      shared: this.shared,
+      evictions: this.evictions,
+    };
   }
 
   clear(): void {
@@ -45,12 +77,18 @@ export class TtlCache<V> {
       this.entries.delete(key);
       if (hit.expires > this.now()) {
         this.entries.set(key, hit); // most recently used
+        this.hits++;
         return hit.value;
       }
     }
 
     const pending = this.inflight.get(key);
-    if (pending) return pending;
+    if (pending) {
+      this.shared++;
+      return pending;
+    }
+
+    this.misses++;
 
     const generation = this.generation;
     const promise = load().then(
@@ -62,6 +100,7 @@ export class TtlCache<V> {
           const oldest = this.entries.keys().next().value;
           if (oldest === undefined) break;
           this.entries.delete(oldest);
+          this.evictions++;
         }
         return value;
       },
