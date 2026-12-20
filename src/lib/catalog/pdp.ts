@@ -1,11 +1,12 @@
 import { isEmptySpec } from "@/lib/catalog/spec-format";
 import "server-only";
 import { cache } from "react";
+import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { nameWithoutSize } from "@/lib/catalog/variant-name";
-import type { Locale } from "@/i18n/routing";
+import { routing, type Locale } from "@/i18n/routing";
 import type { ProductCardData } from "@/lib/catalog/queries";
 
 /** Product detail, read from the projection. */
@@ -74,6 +75,10 @@ function num(value: unknown): number | null {
 
 export const getProductBySlug = cache(
   async (slug: string, locale: Locale): Promise<ProductDetail | null> => {
+    // `/api/proion/x` arrives as locale "api", and the page renders beside the
+    // layout's `notFound()`, not after it: Prisma would throw on the enum.
+    if (!hasLocale(routing.locales, locale)) return null;
+
     const product = await prisma.product.findFirst({
       where: { slug, isActive: true },
       include: {
