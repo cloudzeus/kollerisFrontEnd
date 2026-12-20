@@ -22,14 +22,24 @@ type Holder = { [KEY]?: TtlCache<Listing> };
 
 export function listingCache(): TtlCache<Listing> {
   const holder = globalThis as Holder;
-  /* 1000, not the 300 it started at: the key holds the page as well as the
-     facets, so a crawler walking 50 pages of 20 combinations needs 1000 slots
-     before it stops evicting entries a person would have reused. The price is
-     heap — about 100 MB at the worst case of 96 products in every entry, a
-     tenth of what the container has — and `[health]` now prints the evictions
-     so the number can be judged on evidence instead of raised again on a
-     hunch. */
-  holder[KEY] ??= new TtlCache<Listing>({ maxEntries: 1000, ttlMs: 300_000 });
+  /* Πίσω στις 300, με μέτρηση αυτή τη φορά.
+
+     Το ανεβάσαμε στις 1000 με την υπόθεση ότι ένας crawler που περπατά
+     σελιδοποίηση σπαταλά τις θέσεις. Τα νούμερα της 20/12/2026 την έκοψαν:
+     `[health]` έδειξε 85 εγγραφές / 85 αστοχίες, 245 / 246 — ένα προς ένα,
+     και `0 evicted`. Δηλαδή ούτε οι 300 θέσεις δεν γέμισαν ποτέ, και κανένα
+     κλειδί δεν ζητήθηκε δεύτερη φορά μέσα στα πέντε λεπτά.
+
+     Με μοναδικά κλειδιά το μεγαλύτερο όριο είναι καθαρή ζημιά: το TtlCache
+     πετάει ληγμένη εγγραφή μόνο όταν ΞΑΝΑΖΗΤΗΘΕΙ το ίδιο κλειδί, που εδώ δεν
+     συμβαίνει ποτέ, οπότε το cache γεμίζει μέχρι το όριο με νεκρά δεδομένα και
+     τα κρατά. 300 θέσεις = περίπου 30 MB στη χειρότερη· 1000 = τριπλάσιο βάρος
+     για μηδέν hit.
+
+     Το cache μένει γιατί εξυπηρετεί τον αληθινό κόσμο, που όντως ξαναζητά την
+     ίδια σελίδα, και γιατί το single-flight μοιράζει μία φόρτωση σε ταυτόχρονα
+     αιτήματα. Αν κάποτε το `evicted` αρχίσει να τρέχει, ΤΟΤΕ συζητάμε νούμερο. */
+  holder[KEY] ??= new TtlCache<Listing>({ maxEntries: 300, ttlMs: 300_000 });
   return holder[KEY];
 }
 
